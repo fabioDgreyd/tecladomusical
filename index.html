@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teclado Musical</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1f1c2c, #928dab);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+        .container {
+            text-align: center;
+            background: rgba(0,0,0,0.3);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+        }
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .piano {
+            display: flex;
+            justify-content: center;
+            position: relative;
+            margin: 30px 0;
+        }
+        .key {
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.07s;
+            position: relative;
+        }
+        .white {
+            width: 60px;
+            height: 240px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+        .white:active, .white.pressed {
+            background: #eee;
+            transform: translateY(4px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .black {
+            width: 36px;
+            height: 150px;
+            background: #333;
+            border-radius: 0 0 6px 6px;
+            position: absolute;
+            z-index: 2;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .black:active, .black.pressed {
+            background: #111;
+            transform: translateY(3px);
+        }
+
+        /* Posições das teclas pretas */
+        .key:nth-child(2) { margin-left: -18px; }
+        .key:nth-child(5) { margin-left: -18px; }
+        .key:nth-child(7) { margin-left: -18px; }
+        .key:nth-child(10) { margin-left: -18px; }
+        .key:nth-child(12) { margin-left: -18px; }
+
+        .key-label {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-weight: bold;
+            font-size: 1.1rem;
+            pointer-events: none;
+        }
+        .white .key-label { color: #333; }
+        .black .key-label { color: #fff; }
+
+        .volume-control {
+            margin-top: 20px;
+        }
+        .volume-control label {
+            margin-right: 10px;
+            font-size: 1.1rem;
+        }
+        .volume-control input {
+            width: 150px;
+        }
+
+        footer {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Teclado Musical</h1>
+        <p>Clique nas teclas ou use o teclado do PC!</p>
+
+        <div class="piano" id="piano">
+            <!-- Teclas brancas -->
+            <div class="key white" data-note="C4"><span class="key-label">A</span></div>
+            <div class="key white" data-note="D4"><span class="key-label">S</span></div>
+            <div class="key white" data-note="E4"><span class="key-label">D</span></div>
+            <div class="key white" data-note="F4"><span class="key-label">F</span></div>
+            <div class="key white" data-note="G4"><span class="key-label">G</span></div>
+            <div class="key white" data-note="A4"><span class="key-label">H</span></div>
+            <div class="key white" data-note="B4"><span class="key-label">J</span></div>
+            <div class="key white" data-note="C5"><span class="key-label">K</span></div>
+
+            <!-- Teclas pretas -->
+            <div class="key black" data-note="C#4" style="left: 42px;"></div>
+            <div class="key black" data-note="D#4" style="left: 102px;"></div>
+            <div class="key black" data-note="F#4" style="left: 222px;"></div>
+            <div class="key black" data-note="G#4" style="left: 282px;"></div>
+            <div class="key black" data-note="A#4" style="left: 342px;"></div>
+        </div>
+
+        <div class="volume-control">
+            <label for="volume">Volume:</label>
+            <input type="range" id="volume" min="0" max="1" step="0.1" value="0.5">
+        </div>
+
+        <footer>
+            <p>Use as teclas A S D F G H J K para tocar!</p>
+        </footer>
+    </div>
+
+    <script>
+        // Notas musicais (usando Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillatorMap = new Map();
+        let volume = 0.5;
+
+        // Mapeamento de notas para frequências
+        const notes = {
+            'C4': 261.63, 'C#4': 277.18, 'D4': 293.66, 'D#4': 311.13,
+            'E4': 329.63, 'F4': 349.23, 'F#4': 369.99, 'G4': 392.00,
+            'G#4': 415.30, 'A4': 440.00, 'A#4': 466.16, 'B4': 493.88, 'C5': 523.25
+        };
+
+        // Mapeamento de teclas do teclado
+        const keyMap = {
+            'a': 'C4', 's': 'D4', 'd': 'E4', 'f': 'F4', 'g': 'G4',
+            'h': 'A4', 'j': 'B4', 'k': 'C5',
+            'w': 'C#4', 'e': 'D#4', 't': 'F#4', 'y': 'G#4', 'u': 'A#4'
+        };
+
+        // Criar som
+        function playNote(freq) {
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 1);
+
+            return oscillator;
+        }
+
+        // Tocar nota
+        function playSound(note) {
+            const freq = notes[note];
+            if (freq) {
+                const osc = playNote(freq);
+                oscillatorMap.set(note, osc);
+            }
+        }
+
+        // Parar nota
+        function stopSound(note) {
+            const osc = oscillatorMap.get(note);
+            if (osc) {
+                try { osc.stop(); } catch(e) {}
+                oscillatorMap.delete(note);
+            }
+        }
+
+        // Eventos de clique
+        document.querySelectorAll('.key').forEach(key => {
+            const note = key.dataset.note;
+
+            key.addEventListener('mousedown', () => {
+                key.classList.add('pressed');
+                playSound(note);
+            });
+
+            key.addEventListener('mouseup', () => {
+                key.classList.remove('pressed');
+                stopSound(note);
+            });
+
+            key.addEventListener('mouseleave', () => {
+                key.classList.remove('pressed');
+                stopSound(note);
+            });
+
+            // Suporte a toque (celular)
+            key.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                key.classList.add('pressed');
+                playSound(note);
+            });
+
+            key.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                key.classList.remove('pressed');
+                stopSound(note);
+            });
+        });
+
+        // Teclado do PC
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            const note = keyMap[key];
+            if (note && !e.repeat) {
+                const keyEl = document.querySelector(`[data-note="${note}"]`);
+                if (keyEl && !keyEl.classList.contains('pressed')) {
+                    keyEl.classList.add('pressed');
+                    playSound(note);
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            const note = keyMap[key];
+            if (note) {
+                const keyEl = document.querySelector(`[data-note="${note}"]`);
+                if (keyEl) {
+                    keyEl.classList.remove('pressed');
+                    stopSound(note);
+                }
+            }
+        });
+
+        // Controle de volume
+        document.getElementById('volume').addEventListener('input', (e) => {
+            volume = parseFloat(e.target.value);
+        });
+    </script>
+
+</body>
+</html>
